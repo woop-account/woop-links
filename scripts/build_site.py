@@ -49,6 +49,15 @@ FALLBACK = """<!DOCTYPE html><html><head><meta charset="utf-8">
 </head><body><a href="{u}">woop.world</a></body></html>
 """
 
+# 404 page: retries the address in lowercase (so /Pregnant-in-India works),
+# otherwise sends the visitor to the fallback site.
+NOT_FOUND = """<!DOCTYPE html><html><head><meta charset="utf-8"><script>
+var p=location.pathname,l=p.toLowerCase().replace(/\\/+$/,"");
+if(l&&l!==p.replace(/\\/+$/,"")){{location.replace(l+"/"+location.search);}}
+else{{location.replace("{u}");}}
+</script></head><body><a href="{u}">woop.world</a></body></html>
+"""
+
 
 def load(path):
     rows, errors, seen = [], [], set()
@@ -117,9 +126,10 @@ def main():
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
             f.write(render(r))
-    for name in ("index.html", "404.html"):
-        with open(os.path.join(a.out, name), "w", encoding="utf-8") as f:
-            f.write(FALLBACK.format(u=html.escape(FALLBACK_URL)))
+    with open(os.path.join(a.out, "index.html"), "w", encoding="utf-8") as f:
+        f.write(FALLBACK.format(u=html.escape(FALLBACK_URL)))
+    with open(os.path.join(a.out, "404.html"), "w", encoding="utf-8") as f:
+        f.write(NOT_FOUND.format(u=html.escape(FALLBACK_URL)))
     open(os.path.join(a.out, ".nojekyll"), "w").close()
     print(f"Built {len(rows)} pages in {a.out}/")
 
