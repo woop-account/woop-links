@@ -2,12 +2,8 @@
 """Build the masked-link site from links.csv.
 
 Each row becomes  _site/<key>/index.html  ->  https://go.woop.world/<key>
-  mode "mask"     : desktop Chrome/Edge see Gleam's Embedded Widget Code on the
-                    woop.world page; phones, tablets, Safari, Firefox and Brave
-                    go straight to the Gleam page (they block the cookies Gleam
-                    needs inside an embed, which shows "Cookies Are Blocked")
-  mode "embed"    : always embed (old behaviour)
-  mode "redirect" : always forward to the Gleam URL (keeps ?utm_ tags)
+  mode "mask"     : page with Gleam's Embedded Widget Code + Open Graph tags
+  mode "redirect" : page that forwards to the Gleam URL (keeps ?utm_ tags)
 
 Usage:  python scripts/build_site.py            (writes _site/)
         python scripts/build_site.py --check    (validate links.csv only)
@@ -28,9 +24,7 @@ MASK = """<!DOCTYPE html>
 <meta property="og:url" content="{url}" />
 <meta property="og:title" content="{title}" />
 <meta property="og:type" content="website" />
-{image_tags}{switch}<link rel="preconnect" href="https://widget.gleamjs.io">
-<link rel="preconnect" href="https://gleam.io">
-<style>body{{margin:0;font-family:system-ui,sans-serif;background:#fff}}.wrap{{max-width:720px;margin:0 auto;padding:16px}}</style>
+{image_tags}<style>body{{margin:0;font-family:system-ui,sans-serif;background:#fff}}.wrap{{max-width:720px;margin:0 auto;padding:16px}}</style>
 </head>
 <body>
 <div class="wrap">
@@ -48,24 +42,6 @@ REDIRECT = """<!DOCTYPE html>
 {image_tags}<meta http-equiv="refresh" content="0;url={url}">
 <script>var u={url_js};if(location.search){{u+=(u.indexOf('?')<0?'?':'&')+location.search.slice(1);}}location.replace(u);</script>
 </head><body><a href="{url}">Continue</a></body></html>
-"""
-
-# Browsers that block cookies for an embedded Gleam campaign go straight to Gleam.
-# Runs in <head>, before anything is drawn, so they never see the spinner.
-SWITCH = """<script>
-(function(){{
-  var ua=navigator.userAgent||"";
-  var mobile=/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|FBAN|FBAV|Instagram|Line\\//i.test(ua)
-    ||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
-  var safari=/Safari/.test(ua)&&!/Chrome|Chromium|CriOS|Edg|OPR|FxiOS/.test(ua);
-  var firefox=/Firefox|FxiOS/.test(ua);
-  if(mobile||safari||firefox||navigator.brave){{
-    var u={url_js};
-    if(location.search){{u+=(u.indexOf("?")<0?"?":"&")+location.search.slice(1);}}
-    location.replace(u);
-  }}
-}})();
-</script>
 """
 
 FALLBACK = """<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -100,8 +76,8 @@ def load(path):
                 errors.append(f"line {i}: bad key '{key}' (use a-z, 0-9, -, _, /)")
             if not url.startswith("https://"):
                 errors.append(f"line {i}: url must start with https://")
-            if mode not in ("mask", "embed", "redirect"):
-                errors.append(f"line {i}: mode must be 'mask', 'embed' or 'redirect'")
+            if mode not in ("mask", "redirect"):
+                errors.append(f"line {i}: mode must be 'mask' or 'redirect'")
             if image and not image.startswith("https://"):
                 errors.append(f"line {i}: image must start with https://")
             if key in seen:
@@ -117,11 +93,9 @@ def render(row):
     if row["image"]:
         image_tags = (f'<meta property="og:image" content="{e(row["image"])}" />\n'
                       '<meta name="twitter:card" content="summary_large_image" />\n')
-    url_js = '"' + row["url"].replace("\\", "\\\\").replace('"', '\\"') + '"'
-    switch = SWITCH.format(url_js=url_js) if row["mode"] == "mask" else ""
-    tpl = REDIRECT if row["mode"] == "redirect" else MASK
+    tpl = MASK if row["mode"] == "mask" else REDIRECT
     return tpl.format(title=e(row["title"]), url=e(row["url"]), image_tags=image_tags,
-                      url_js=url_js, switch=switch)
+                      url_js='"' + row["url"].replace("\\", "\\\\").replace('"', '\\"') + '"')
 
 
 def main():
