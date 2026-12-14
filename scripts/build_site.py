@@ -3,6 +3,8 @@
 
 Each row becomes  _site/<key>/index.html  ->  https://go.woop.world/<key>
   mode "mask"     : page with Gleam's Embedded Widget Code + Open Graph tags
+  mode "mask-mobile": like mask, but without Gleam's no-button class, so mobile
+                      visitors are sent to Gleam's hosted page (cookies work on iOS)
   mode "redirect" : page that forwards to the Gleam URL (keeps ?utm_ tags)
 
 Usage:  python scripts/build_site.py            (writes _site/)
@@ -28,7 +30,7 @@ MASK = """<!DOCTYPE html>
 </head>
 <body>
 <div class="wrap">
-<a class="e-widget no-button generic-loader" href="{url}" rel="nofollow">{title}</a>
+<a class="e-widget {widget_class}generic-loader" href="{url}" rel="nofollow">{title}</a>
 <script type="text/javascript" src="https://widget.gleamjs.io/e.js" async="true"></script>
 </div>
 </body>
@@ -76,8 +78,8 @@ def load(path):
                 errors.append(f"line {i}: bad key '{key}' (use a-z, 0-9, -, _, /)")
             if not url.startswith("https://"):
                 errors.append(f"line {i}: url must start with https://")
-            if mode not in ("mask", "redirect"):
-                errors.append(f"line {i}: mode must be 'mask' or 'redirect'")
+            if mode not in ("mask", "mask-mobile", "redirect"):
+                errors.append(f"line {i}: mode must be 'mask', 'mask-mobile' or 'redirect'")
             if image and not image.startswith("https://"):
                 errors.append(f"line {i}: image must start with https://")
             if key in seen:
@@ -93,8 +95,10 @@ def render(row):
     if row["image"]:
         image_tags = (f'<meta property="og:image" content="{e(row["image"])}" />\n'
                       '<meta name="twitter:card" content="summary_large_image" />\n')
-    tpl = MASK if row["mode"] == "mask" else REDIRECT
+    tpl = REDIRECT if row["mode"] == "redirect" else MASK
+    widget_class = "" if row["mode"] == "mask-mobile" else "no-button "
     return tpl.format(title=e(row["title"]), url=e(row["url"]), image_tags=image_tags,
+                      widget_class=widget_class,
                       url_js='"' + row["url"].replace("\\", "\\\\").replace('"', '\\"') + '"')
 
 

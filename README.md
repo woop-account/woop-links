@@ -14,7 +14,7 @@ that shows the Gleam campaign through Gleam's Embedded Widget Code.
 |---|---|
 | key | Part after `go.woop.world/`. Optional: blank = made from the end of the Gleam URL. a-z, 0-9, `-`, `_`, `/` |
 | url | The `href` from Gleam's Embedded Widget Code |
-| mode | Optional, default `mask` (Gleam embedded, woop.world URL stays). `redirect` = forward to Gleam |
+| mode | Optional, default `mask` (Gleam embedded, woop.world URL stays). `mask-mobile` = same, but phones open the Gleam page (fixes iOS "cookies blocked"). `redirect` = forward to Gleam |
 | title | Optional. Link text from the embed code; also used in the browser tab and link previews |
 | image | Optional. The `og:image` URL from Gleam's Open Graph Tags |
 | notes | For people only |
