@@ -2,9 +2,10 @@
 """Build the masked-link site from links.csv.
 
 Each row becomes  _site/<key>/index.html  ->  https://go.woop.world/<key>
-  mode "mask"     : page with Gleam's Embedded Widget Code + Open Graph tags
-  mode "mask-mobile": like mask, but without Gleam's no-button class, so mobile
-                      visitors are sent to Gleam's hosted page (cookies work on iOS)
+  mode "mask"     : page with Gleam's Embedded Widget Code + Open Graph tags.
+                    iPhone/iPad (any browser) and desktop Safari block third-party
+                    cookies, which breaks the embed, so those visitors are sent
+                    straight to the Gleam URL instead (keeps ?utm_ tags).
   mode "redirect" : page that forwards to the Gleam URL (keeps ?utm_ tags)
 
 Usage:  python scripts/build_site.py            (writes _site/)
@@ -27,11 +28,20 @@ MASK = """<!DOCTYPE html>
 <meta property="og:title" content="{title}" />
 <meta property="og:type" content="website" />
 {image_tags}<style>body{{margin:0;font-family:system-ui,sans-serif;background:#fff}}.wrap{{max-width:720px;margin:0 auto;padding:16px}}</style>
+<script>
+/* Safari-engine browsers (every iPhone/iPad browser, desktop Safari) block Gleam's
+   third-party cookies inside the embed ("Cookies Are Blocked"). Send them to Gleam. */
+var ua=navigator.userAgent,
+ios=/iP(hone|ad|od)/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),
+safari=/Safari\\//.test(ua)&&!/Chrome|Chromium|Edg|OPR|Android|Firefox/.test(ua);
+window.goBlocked=ios||safari;
+if(window.goBlocked){{var u={url_js};if(location.search){{u+=(u.indexOf('?')<0?'?':'&')+location.search.slice(1);}}location.replace(u);}}
+</script>
 </head>
 <body>
 <div class="wrap">
-<a class="e-widget {widget_class}generic-loader" href="{url}" rel="nofollow">{title}</a>
-<script type="text/javascript" src="https://widget.gleamjs.io/e.js" async="true"></script>
+<a class="e-widget no-button generic-loader" href="{url}" rel="nofollow">{title}</a>
+<script>if(!window.goBlocked){{var g=document.createElement("script");g.src="https://widget.gleamjs.io/e.js";g.async=true;document.body.appendChild(g);}}</script>
 </div>
 </body>
 </html>
@@ -78,8 +88,8 @@ def load(path):
                 errors.append(f"line {i}: bad key '{key}' (use a-z, 0-9, -, _, /)")
             if not url.startswith("https://"):
                 errors.append(f"line {i}: url must start with https://")
-            if mode not in ("mask", "mask-mobile", "redirect"):
-                errors.append(f"line {i}: mode must be 'mask', 'mask-mobile' or 'redirect'")
+            if mode not in ("mask", "redirect"):
+                errors.append(f"line {i}: mode must be 'mask' or 'redirect'")
             if image and not image.startswith("https://"):
                 errors.append(f"line {i}: image must start with https://")
             if key in seen:
@@ -95,10 +105,8 @@ def render(row):
     if row["image"]:
         image_tags = (f'<meta property="og:image" content="{e(row["image"])}" />\n'
                       '<meta name="twitter:card" content="summary_large_image" />\n')
-    tpl = REDIRECT if row["mode"] == "redirect" else MASK
-    widget_class = "" if row["mode"] == "mask-mobile" else "no-button "
+    tpl = MASK if row["mode"] == "mask" else REDIRECT
     return tpl.format(title=e(row["title"]), url=e(row["url"]), image_tags=image_tags,
-                      widget_class=widget_class,
                       url_js='"' + row["url"].replace("\\", "\\\\").replace('"', '\\"') + '"')
 
 
