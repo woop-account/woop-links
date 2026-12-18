@@ -3,9 +3,9 @@
 
 Each row becomes  _site/<key>/index.html  ->  https://go.woop.world/<key>
   mode "mask"     : page with Gleam's Embedded Widget Code + Open Graph tags.
-                    iPhone/iPad (any browser) and desktop Safari block third-party
-                    cookies, which breaks the embed, so those visitors are sent
-                    straight to the Gleam URL instead (keeps ?utm_ tags).
+                    The woop.world URL always stays. Safari/iPhone block Gleam's
+                    third-party cookies in the embed and show Gleam's own
+                    "Cookies Are Blocked" notice (accepted trade-off).
   mode "redirect" : page that forwards to the Gleam URL (keeps ?utm_ tags)
 
 Usage:  python scripts/build_site.py            (writes _site/)
@@ -28,20 +28,11 @@ MASK = """<!DOCTYPE html>
 <meta property="og:title" content="{title}" />
 <meta property="og:type" content="website" />
 {image_tags}<style>body{{margin:0;font-family:system-ui,sans-serif;background:#fff}}.wrap{{max-width:720px;margin:0 auto;padding:16px}}</style>
-<script>
-/* Safari-engine browsers (every iPhone/iPad browser, desktop Safari) block Gleam's
-   third-party cookies inside the embed ("Cookies Are Blocked"). Send them to Gleam. */
-var ua=navigator.userAgent,
-ios=/iP(hone|ad|od)/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),
-safari=/Safari\\//.test(ua)&&!/Chrome|Chromium|Edg|OPR|Android|Firefox/.test(ua);
-window.goBlocked=ios||safari;
-if(window.goBlocked){{var u={url_js};if(location.search){{u+=(u.indexOf('?')<0?'?':'&')+location.search.slice(1);}}location.replace(u);}}
-</script>
 </head>
 <body>
 <div class="wrap">
 <a class="e-widget no-button generic-loader" href="{url}" rel="nofollow">{title}</a>
-<script>if(!window.goBlocked){{var g=document.createElement("script");g.src="https://widget.gleamjs.io/e.js";g.async=true;document.body.appendChild(g);}}</script>
+<script type="text/javascript" src="https://widget.gleamjs.io/e.js" async="true"></script>
 </div>
 </body>
 </html>
